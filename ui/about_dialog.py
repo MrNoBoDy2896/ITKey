@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 from core.constants import EXPECTED_PROGRAM_PATH
+from ui.icon_utils import load_icon
 
 APP_VERSION = "1.0.0"
 APP_AUTHORS = (
@@ -22,6 +23,7 @@ class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("О программе ITKey")
+        self.setWindowIcon(load_icon("info"))
         self.resize(860, 580)
 
         outer = QVBoxLayout(self)

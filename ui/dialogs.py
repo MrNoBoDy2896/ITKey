@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.auth import check as auth_check
-from core.backup import all_deleted, delete_backup, list_backups
+from core.backup import all_deleted, delete_backup
 from core.brute import brute as brute_gen
 from core.checksum import compute as compute_checksum
 from core.constants import (
@@ -18,6 +18,7 @@ from core.constants import (
 )
 from core.crypto import decrypt_db, encrypt_db
 from core.registry import Registry
+from ui.icon_utils import load_icon
 
 
 # ============================================================
@@ -27,6 +28,7 @@ class BruteDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Переборщик паролей")
+        self.setWindowIcon(load_icon("key"))
         self.resize(520, 220)
         self.found = False
 
@@ -87,6 +89,7 @@ class LoginDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Вход в систему")
+        self.setWindowIcon(load_icon("user-lock"))
         self.resize(360, 160)
         self.ok = False
 
@@ -121,6 +124,7 @@ class ChecksumDialog(QDialog):
         super().__init__(parent)
         self.registry = registry
         self.setWindowTitle("Алгоритм вычисления КС")
+        self.setWindowIcon(load_icon("hashtag"))
         self.resize(640, 460)
         self.completed = False
 
@@ -214,7 +218,9 @@ class RegistryEditorDialog(QDialog):
         super().__init__(parent)
         self.registry = registry
         self.setWindowTitle("Редактор реестра")
+        self.setWindowIcon(load_icon("list-tree"))
         self.resize(820, 560)
+        self.completed = False
 
         lay = QVBoxLayout(self)
         self.tree = QTreeWidget()
@@ -226,9 +232,15 @@ class RegistryEditorDialog(QDialog):
         refresh.clicked.connect(self._load)
         lay.addWidget(refresh)
 
+        self.delete_backup_button = QPushButton("Удалить")
+        self.delete_backup_button.clicked.connect(self._delete_selected_backup)
+        self.delete_backup_button.hide()
+        lay.addWidget(self.delete_backup_button)
+
         self._load()
 
     def _load(self):
+        self.delete_backup_button.hide()
         self.tree.clear()
         self._build(self.tree.invisibleRootItem(), self.registry.data)
 
@@ -244,13 +256,36 @@ class RegistryEditorDialog(QDialog):
                 parent_item.addChild(item)
 
     def _on_click(self, item: QTreeWidgetItem, _col: int):
-        # клик по значению → копирование в буфер с warning-окном
+        self.delete_backup_button.hide()
         if item.data(0, Qt.UserRole) == "value":
-            if item.text(0) in ("BackupPath1", "BackupPath2"):
+            if item.text(0) in ("Backup1", "Backup2"):
+                self.delete_backup_button.setProperty("backup_path", item.text(1))
+                self.delete_backup_button.setProperty(
+                    "registry_path",
+                    "HKEY_CURRENT_USER\\Software\\ITKey\\" + item.text(0),
+                )
+                self.delete_backup_button.show()
                 return
             from PySide6.QtWidgets import QApplication
             QApplication.clipboard().setText(item.text(1))
             QMessageBox.information(self, "Скопировано", item.text(1))
+
+    def _delete_selected_backup(self):
+        path = self.delete_backup_button.property("backup_path")
+        registry_path = self.delete_backup_button.property("registry_path")
+        if not path or not registry_path:
+            return
+
+        message = delete_backup(path)
+        if not self.registry.delete_value(registry_path):
+            QMessageBox.warning(
+                self, "Реестр", "Не удалось удалить путь резервной копии из реестра."
+            )
+        QMessageBox.information(self, "Резервная копия", message)
+        self.delete_backup_button.hide()
+        self._load()
+        if all_deleted():
+            self.completed = True
 
 
 # ============================================================
@@ -260,6 +295,7 @@ class DbCryptoDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Алгоритм шифрования БД")
+        self.setWindowIcon(load_icon("key"))
         self.resize(560, 220)
 
         lay = QVBoxLayout(self)
@@ -298,6 +334,7 @@ class DbDecryptDialog(QDialog):
         super().__init__(parent)
         self.registry = registry
         self.setWindowTitle("Расшифровка БД")
+        self.setWindowIcon(load_icon("lock-open"))
         self.resize(640, 340)
         self.completed = False
 
@@ -325,10 +362,10 @@ class DbDecryptDialog(QDialog):
 
     def _publish_backup_paths(self):
         registry_key = "HKEY_CURRENT_USER\\Software\\ITKey"
-        self.registry.set_value(f"{registry_key}\\BackupPath1", BACKUP_PATHS[0])
-        self.registry.set_value(f"{registry_key}\\BackupPath2", BACKUP_PATHS[1])
-        path1 = self.registry.get(f"{registry_key}\\BackupPath1")
-        path2 = self.registry.get(f"{registry_key}\\BackupPath2")
+        self.registry.set_value(f"{registry_key}\\Backup1", BACKUP_PATHS[0])
+        self.registry.set_value(f"{registry_key}\\Backup2", BACKUP_PATHS[1])
+        path1 = self.registry.get(f"{registry_key}\\Backup1")
+        path2 = self.registry.get(f"{registry_key}\\Backup2")
         if not path1 or not path2:
             raise RuntimeError("Не удалось сохранить пути резервных копий в реестр.")
         return (
@@ -371,50 +408,33 @@ class BackupSearchDialog(QDialog):
         super().__init__(parent)
         self.registry = registry
         self.setWindowTitle("Поиск резервных копий")
-        self.resize(720, 460)
-        self.completed = False
+        self.setWindowIcon(load_icon("database-search"))
+        self.resize(640, 280)
 
         lay = QVBoxLayout(self)
 
-        path1 = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\BackupPath1")
-        path2 = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\BackupPath2")
+        path1 = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\Backup1")
+        path2 = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\Backup2")
         self.paths_label = QLabel(
-            "Пути к резервным копиям:\n"
-            f"Путь 1: {path1 or '—'}\n"
-            f"Путь 2: {path2 or '—'}"
+            f"Путь 1: {path1 or 'не найден'}\n"
+            f"Путь 2: {path2 or 'не найден'}"
         )
         self.paths_label.setWordWrap(True)
         lay.addWidget(self.paths_label)
 
-        self.list = QListWidget()
-        lay.addWidget(self.list, 1)
+        if not path1 or not path2:
+            instruction = QLabel(
+                "Пройдите уровень 4, чтобы открыть пути к резервным копиям."
+            )
+            instruction.setWordWrap(True)
+            lay.addWidget(instruction)
 
-        refresh = QPushButton("Поиск резервных копий")
-        refresh.setObjectName("primary")
-        refresh.clicked.connect(self._refresh)
-        lay.addWidget(refresh)
+        delete_instruction = QLabel(
+            "Перейдите в реестр и удалите резервные копии"
+        )
+        delete_instruction.setWordWrap(True)
+        lay.addWidget(delete_instruction)
 
-        delete = QPushButton("Удалить выбранную копию")
-        delete.clicked.connect(self._delete_selected)
-        lay.addWidget(delete)
-
-        self._refresh()
-
-    def _refresh(self):
-        self.list.clear()
-        backups = list_backups()
-        for b in backups:
-            self.list.addItem(QListWidgetItem(b))
-        if not backups:
-            self.list.addItem(QListWidgetItem("Резервные копии удалены"))
-            self.completed = True
-            self.accept()
-
-    def _delete_selected(self):
-        item = self.list.currentItem()
-        if not item:
-            QMessageBox.warning(self, "Выбор", "Выберите файл для удаления.")
-            return
-        msg = delete_backup(item.text())
-        QMessageBox.information(self, "Готово", msg)
-        self._refresh()
+        close = QPushButton("Закрыть")
+        close.clicked.connect(self.accept)
+        lay.addWidget(close)

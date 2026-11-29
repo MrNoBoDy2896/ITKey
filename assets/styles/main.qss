@@ -1,6 +1,8 @@
 QWidget { font-family: 'Segoe UI', Arial; font-size: 14px; color: #e6e6e6; background: #1e1f26; }
 QFrame#header { background: #262830; border-bottom: 2px solid #3d4a6b; }
 QLabel#title { font-size: 22px; font-weight: bold; color: #ffd166; }
+QLabel#status { background: transparent; }
+QPushButton#themeToggle { font-size: 18px; min-width: 24px; padding: 4px 8px; }
 QPushButton { background: #2f3a58; border: 1px solid #4b5b86; border-radius: 6px; padding: 6px 12px; }
 QPushButton:hover { background: #3a4670; }
 QPushButton:disabled { color: #777; background: #2a2c34; border-color: #3a3a3a; }
@@ -10,6 +12,8 @@ QListWidget { background: #23242b; border: 1px solid #353a4a; border-radius: 6px
 QListWidget::item { padding: 6px; }
 QListWidget::item:selected { background: #3a4670; }
 QTextEdit, QPlainTextEdit, QLineEdit { background: #23242b; border: 1px solid #353a4a; border-radius: 4px; padding: 4px; }
+QRadioButton::indicator { width: 16px; height: 16px; border-radius: 9px; border: 2px solid #aeb4c2; background: #23242b; }
+QRadioButton::indicator:checked { background: #f1f3f8; border-color: #f1f3f8; }
 QLabel#warning { color: #ffcc66; font-weight: bold; }
 QLabel#ok { color: #6ee7b7; font-weight: bold; }
 QScrollArea { border: none; }

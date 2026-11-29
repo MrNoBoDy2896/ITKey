@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.auth import check as auth_check
+from ui.icon_utils import load_icon
 
 
 class LoginDialog(QDialog):
@@ -17,6 +18,7 @@ class LoginDialog(QDialog):
     def __init__(self, parent=None, first_entry: bool = False):
         super().__init__(parent)
         self.setWindowTitle("Вход в систему")
+        self.setWindowIcon(load_icon("user-lock"))
         self.resize(400, 220)
         self.ok = False
         self.first_entry = first_entry

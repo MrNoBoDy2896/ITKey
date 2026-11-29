@@ -1,13 +1,13 @@
 import os
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QMainWindow, QMessageBox, QPushButton, QStackedWidget,
+    QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
     QVBoxLayout, QWidget,
 )
 from ui.about_dialog import AboutDialog
-from core.backup import all_deleted, delete_backup, list_backups
+from ui.icon_utils import load_icon
 from core.checksum import compute as compute_checksum
 from core.constants import EXPECTED_DB_PATH
 from core.crypto import decrypt_db
@@ -31,11 +31,16 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("ITKey")
+        self.setWindowIcon(load_icon("itkey"))
         self.resize(1100, 720)
 
         self.progress = Progress()
         self.registry = Registry()
+        self.theme = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\Theme") or "dark"
+        if self.theme not in ("dark", "light"):
+            self.theme = "dark"
         self._clear_backup_registry_values()
+        self._apply_theme()
 
         root = QWidget()
         self.setCentralWidget(root)
@@ -54,19 +59,28 @@ class MainWindow(QMainWindow):
         header_buttons = QHBoxLayout()
         title = QLabel("ITKey")
         title.setObjectName("title")
+        title.setTextInteractionFlags(Qt.NoTextInteraction)
         header_buttons.addWidget(title)
         about_button = QPushButton("О программе")
+        about_button.setIcon(load_icon("info"))
         about_button.clicked.connect(lambda: AboutDialog(self).exec())
         header_buttons.addWidget(about_button)
         theory_button = QPushButton("Теория (общая)")
         theory_button.clicked.connect(self.open_theory_all)
         header_buttons.addWidget(theory_button)
+        self.theme_button = QPushButton()
+        self.theme_button.setObjectName("themeToggle")
+        self.theme_button.setIconSize(QSize(22, 22))
+        self.theme_button.clicked.connect(self.toggle_theme)
+        header_buttons.addWidget(self.theme_button)
+        self._update_theme_button()
         h.addLayout(header_buttons, 0, 0, Qt.AlignLeft)
 
         self.status_label = QLabel("")
-        self.status_label.setAlignment(Qt.AlignCenter)
-        h.addWidget(self.status_label, 0, 1, Qt.AlignCenter)
-        h.addWidget(QWidget(), 0, 2)
+        self.status_label.setObjectName("status")
+        self.status_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.status_label.setTextInteractionFlags(Qt.NoTextInteraction)
+        h.addWidget(self.status_label, 0, 2, Qt.AlignRight | Qt.AlignVCenter)
         v.addWidget(header)
 
         # ---- инструменты ----
@@ -116,20 +130,119 @@ class MainWindow(QMainWindow):
 
     def _clear_backup_registry_values(self):
         registry_key = "HKEY_CURRENT_USER\\Software\\ITKey"
-        self.registry.delete_value(f"{registry_key}\\BackupPaths")
-        self.registry.delete_value(f"{registry_key}\\BackupPath1")
-        self.registry.delete_value(f"{registry_key}\\BackupPath2")
+        self.registry.delete_value(f"{registry_key}\\Backup1")
+        self.registry.delete_value(f"{registry_key}\\Backup2")
+
+    def _apply_theme(self):
+        filename = "main.qss" if self.theme == "dark" else "light.qss"
+        stylesheet_path = os.path.join("assets", "styles", filename)
+        with open(stylesheet_path, "r", encoding="utf-8") as stylesheet:
+            QApplication.instance().setStyleSheet(stylesheet.read())
+
+    def _update_theme_button(self):
+        if hasattr(self, "theme_button"):
+            if self.theme == "dark":
+                self.theme_button.setIcon(load_icon("sun"))
+                self.theme_button.setToolTip("Переключить на светлую тему")
+            else:
+                self.theme_button.setIcon(load_icon("moon"))
+                self.theme_button.setToolTip("Переключить на тёмную тему")
+
+    def toggle_theme(self):
+        self.theme = "light" if self.theme == "dark" else "dark"
+        self.registry.set_value(
+            "HKEY_CURRENT_USER\\Software\\ITKey\\Theme", self.theme
+        )
+        self._apply_theme()
+        self._update_theme_button()
 
     # ---------- UI ----------
     def _build_home(self) -> QWidget:
         w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.addWidget(QLabel("<h2>Добро пожаловать в ITKey</h2>"))
-        lay.addWidget(QLabel(
-            "Выберите уровень слева. После теории пройдите тест — "
-            "откроются инструменты и практика."
-        ))
+        outer = QVBoxLayout(w)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setSpacing(14)
+
+        # ---- заголовок ----
+        title = QLabel("<h1>Приветствуем Вас в приложении ITKey!</h1>")
+        title.setWordWrap(True)
+        lay.addWidget(title)
+
+        # ---- о приложении ----
+        intro = QLabel(
+            "Оно создано в рамках лабораторной работы по дисциплине "
+            "<b>«Информационная безопасность»</b>."
+        )
+        intro.setWordWrap(True)
+        lay.addWidget(intro)
+
+        # ---- цель ----
+        goal = QLabel(
+            "<b>Общая цель лабораторной работы</b> — на практике освоить базовые "
+            "механизмы защиты информации: идентификацию и аутентификацию, контроль "
+            "целостности данных и реестра, резервное копирование и криптографическую "
+            "защиту от несанкционированного доступа. Пройдя все уровни, вы увидите, "
+            "как отдельные механизмы складываются в единую систему защиты."
+        )
+        goal.setWordWrap(True)
+        lay.addWidget(goal)
+
+        # ---- уровни ----
+        lay.addWidget(QLabel("<h3>Уровни приложения</h3>"))
+
+        levels_text = QLabel(
+            "<b>Уровень 1 — Идентификация и аутентификация.</b><br>"
+            "Вам предстоит подобрать пароль к учётной записи администратора системы "
+            "с помощью инструмента «Переборщик паролей», а затем войти в систему "
+            "с найденным паролем. Вы познакомитесь с понятиями идентификации, "
+            "аутентификации и авторизации, с парольной и биометрической защитой, "
+            "а также с электронной цифровой подписью.<br><br>"
+
+            "<b>Уровень 2 — Контроль целостности БД и реестр.</b><br>"
+            "Вы научитесь вычислять контрольную сумму базы данных (CRC32, SHA-256, "
+            "паритет), находить её значение в реестре Windows и заменять его. "
+            "Познакомитесь с вертикальным и горизонтальным паритетом, циклическим "
+            "избыточным контролем и иерархией реестра: корневые ветви → ключи → "
+            "подразделы → параметры.<br><br>"
+
+            "<b>Уровень 3 — Резервное копирование БД.</b><br>"
+            "Вы разберётесь, чем отличаются полное, инкрементальное и "
+            "дифференциальное резервное копирование, найдёте пути к резервным "
+            "копиям в реестре и удалите их. Уровень открывается только после "
+            "прохождения уровня 4 — так в реальных системах защита целостности "
+            "и криптография работают вместе.<br><br>"
+
+            "<b>Уровень 4 — Криптография и защита от НСД.</b><br>"
+            "Вы изучите симметричное и асимметричное шифрование, подстановку, "
+            "перестановку и гаммирование, познакомитесь с подсистемами защиты от "
+            "несанкционированного доступа и характеристиками «железа», которые "
+            "используются для привязки программы к компьютеру. На практике вы "
+            "расшифруете базу данных, используя серийный номер винчестера."
+        )
+        levels_text.setWordWrap(True)
+        lay.addWidget(levels_text)
+
+        # ---- как пользоваться ----
+        howto = QLabel(
+            "<h3>Как пользоваться</h3>"
+            "Выберите уровень в списке слева. Сначала откроется теория, затем — "
+            "тест из 5 вопросов. После успешного теста в шапке появятся новые "
+            "инструменты, а в теории — кнопка «Перейти к практике». Выполните "
+            "практику — и уровень будет закрыт, открывая следующие. "
+            "Инструменты «Переборщик паролей» и «Вход в систему» доступны всегда — "
+            "аутентификацию можно пройти в любой момент."
+        )
+        howto.setWordWrap(True)
+        lay.addWidget(howto)
+
         lay.addStretch()
+        scroll.setWidget(inner)
+        outer.addWidget(scroll)
         return w
 
     def refresh_levels(self):
@@ -152,17 +265,18 @@ class MainWindow(QMainWindow):
 
         buttons = []
         if self.progress.test_passed(1) or self.progress.level_done(1):
-            buttons.append(("Переборщик паролей", self.open_brute))
+            buttons.append(("Переборщик паролей", self.open_brute, "key"))
         if self.progress.test_passed(2) or self.progress.level_done(2):
-            buttons.append(("Алгоритм вычисления КС", self.open_checksum))
-            buttons.append(("Редактор реестра", self.open_registry))
+            buttons.append(("Алгоритм вычисления КС", self.open_checksum, "hashtag"))
+            buttons.append(("Редактор реестра", self.open_registry, "list-tree"))
         if self.progress.test_passed(4) or self.progress.level_done(4):
-            buttons.append(("Алгоритм шифрования БД", self.open_db_crypto))
-            buttons.append(("Расшифровка БД", self.open_db_decrypt))
+            buttons.append(("Алгоритм шифрования БД", self.open_db_crypto, "key"))
+            buttons.append(("Расшифровка БД", self.open_db_decrypt, "lock-open"))
         if self.progress.test_passed(3) or self.progress.level_done(3):
-            buttons.append(("Поиск резервных копий", self.open_backup_search))
-        for label, cb in buttons:
+            buttons.append(("Поиск резервных копий", self.open_backup_search, "database-search"))
+        for label, cb, icon_name in buttons:
             b = QPushButton(label)
+            b.setIcon(load_icon(icon_name))
             b.clicked.connect(cb)
             self.tools_layout.insertWidget(self.tools_layout.count() - 1, b)
 
@@ -220,10 +334,6 @@ class MainWindow(QMainWindow):
         elif num == 2:
             self.open_checksum()
         elif num == 3:
-            if not self.progress.get("backup_paths_known"):
-                QMessageBox.warning(self, "Сначала пройдите уровень 4",
-                                    "Сначала пройдите уровень 4")
-                return
             self.open_backup_search()
         elif num == 4:
             self.open_db_decrypt()
@@ -273,7 +383,13 @@ class MainWindow(QMainWindow):
         dlg = dialogs.RegistryEditorDialog(self.registry, self)
         dlg.exec()
         # редактор мог изменить значения — обновим прогресс
+        if dlg.completed:
+            self.progress.mark_level_done(3)
+            self.progress.set("backup_deleted", True)
+            QMessageBox.information(self, "Готово", "Все резервные копии удалены.")
         self.refresh_tools()
+        self.refresh_levels()
+        self.refresh_status()
 
     def open_db_crypto(self):
         dlg = dialogs.DbCryptoDialog(self)
@@ -290,19 +406,8 @@ class MainWindow(QMainWindow):
             self.refresh_status()
 
     def open_backup_search(self):
-        if not self.progress.get("backup_paths_known"):
-            QMessageBox.warning(self, "Сначала пройдите уровень 4",
-                                "Сначала пройдите уровень 4")
-            return
         dlg = dialogs.BackupSearchDialog(self.registry, self)
         dlg.exec()
-        if dlg.completed:
-            self.progress.mark_level_done(3)
-            self.progress.set("backup_deleted", True)
-            self.refresh_levels()
-            self.refresh_tools()
-            self.refresh_status()
-            QMessageBox.information(self, "Готово", "Все уровни пройдены")
 
     def open_theory_all(self):
         panel = TheoryAllPanel()

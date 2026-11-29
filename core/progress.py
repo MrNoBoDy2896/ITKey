@@ -36,6 +36,10 @@ class Progress:
                     self.state.update(json.load(f))
             except Exception:
                 pass
+        if self.state["level1_done"] and not (
+            self.state["level1_password_found"] and self.state["level1_authenticated"]
+        ):
+            self.state["level1_done"] = False
 
     def save(self):
         os.makedirs(os.path.dirname(PROGRESS_PATH), exist_ok=True)

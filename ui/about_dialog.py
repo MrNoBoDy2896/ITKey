@@ -1,10 +1,9 @@
-import os
-
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
+from core.constants import EXPECTED_PROGRAM_PATH
 
 APP_VERSION = "1.0.0"
 APP_AUTHORS = (
@@ -110,10 +109,7 @@ class AboutDialog(QDialog):
     # ---------- путь и копирование ----------
     @staticmethod
     def _program_path() -> str:
-        """Абсолютный путь к main.py (точке входа приложения)."""
-        # AboutDialog лежит в ui/, main.py — на уровень выше
-        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        return os.path.join(base, "main.py")
+        return EXPECTED_PROGRAM_PATH
 
     def _copy_path(self, _event):
         QApplication.clipboard().setText(self.path_edit.text())

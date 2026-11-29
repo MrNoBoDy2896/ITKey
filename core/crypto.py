@@ -1,6 +1,6 @@
 """Шифрование/расшифровка БД.
 
-Ключ выводится из серийного номера винчестера (SHA-256 -> 32 байта).
+Ключ выводится из заданного значения (SHA-256 -> 32 байта).
 Симметричное шифрование — Fernet (AES-128-CBC + HMAC).
 """
 import base64
@@ -9,7 +9,10 @@ import os
 
 from cryptography.fernet import Fernet
 
-DB_PATH = os.path.join("data", "db", "itkey.db")
+from core.constants import EXPECTED_DB_PATH
+
+
+DB_PATH = EXPECTED_DB_PATH
 
 
 def _key_from_serial(serial: str) -> bytes:
@@ -37,7 +40,7 @@ def decrypt_db(serial: str, db_path: str = DB_PATH) -> str:
     try:
         plain = Fernet(_key_from_serial(serial)).decrypt(token)
     except Exception:
-        return "Неверный серийный номер — расшифровка невозможна"
+        return "Неверный ключ шифрования — расшифровка невозможна"
     with open(db_path, "wb") as f:
         f.write(plain)
-    return "БД расшифрована. Пути к резервным копиям: data/db/backups/backup_1.db, data/db/backups/backup_2.db"
+    return "БД расшифрована."

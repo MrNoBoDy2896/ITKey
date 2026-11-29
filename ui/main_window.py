@@ -2,13 +2,14 @@ import os
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QMainWindow, QMessageBox, QPushButton, QStackedWidget,
     QVBoxLayout, QWidget,
 )
 from ui.about_dialog import AboutDialog
 from core.backup import all_deleted, delete_backup, list_backups
 from core.checksum import compute as compute_checksum
+from core.constants import EXPECTED_DB_PATH
 from core.crypto import decrypt_db
 from core.progress import Progress
 from core.registry import Registry
@@ -34,6 +35,7 @@ class MainWindow(QMainWindow):
 
         self.progress = Progress()
         self.registry = Registry()
+        self._clear_backup_registry_values()
 
         root = QWidget()
         self.setCentralWidget(root)
@@ -44,14 +46,27 @@ class MainWindow(QMainWindow):
         # ---- шапка ----
         header = QFrame()
         header.setObjectName("header")
-        h = QHBoxLayout(header)
+        h = QGridLayout(header)
         h.setContentsMargins(16, 10, 16, 10)
+        h.setColumnStretch(0, 1)
+        h.setColumnStretch(2, 1)
+
+        header_buttons = QHBoxLayout()
         title = QLabel("ITKey")
         title.setObjectName("title")
-        h.addWidget(title)
-        h.addStretch()
+        header_buttons.addWidget(title)
+        about_button = QPushButton("О программе")
+        about_button.clicked.connect(lambda: AboutDialog(self).exec())
+        header_buttons.addWidget(about_button)
+        theory_button = QPushButton("Теория (общая)")
+        theory_button.clicked.connect(self.open_theory_all)
+        header_buttons.addWidget(theory_button)
+        h.addLayout(header_buttons, 0, 0, Qt.AlignLeft)
+
         self.status_label = QLabel("")
-        h.addWidget(self.status_label)
+        self.status_label.setAlignment(Qt.AlignCenter)
+        h.addWidget(self.status_label, 0, 1, Qt.AlignCenter)
+        h.addWidget(QWidget(), 0, 2)
         v.addWidget(header)
 
         # ---- инструменты ----
@@ -91,8 +106,19 @@ class MainWindow(QMainWindow):
         self.refresh_status()
 
     def closeEvent(self, event):
+        self._clear_backup_registry_values()
+        self.registry.set_value(
+            "HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Checksum",
+            "A13BF872",
+        )
         self.progress.reset()
         super().closeEvent(event)
+
+    def _clear_backup_registry_values(self):
+        registry_key = "HKEY_CURRENT_USER\\Software\\ITKey"
+        self.registry.delete_value(f"{registry_key}\\BackupPaths")
+        self.registry.delete_value(f"{registry_key}\\BackupPath1")
+        self.registry.delete_value(f"{registry_key}\\BackupPath2")
 
     # ---------- UI ----------
     def _build_home(self) -> QWidget:
@@ -125,7 +151,6 @@ class MainWindow(QMainWindow):
                 item.widget().deleteLater()
 
         buttons = []
-        buttons.append(("О программе", lambda: AboutDialog(self).exec()))
         if self.progress.test_passed(1) or self.progress.level_done(1):
             buttons.append(("Переборщик паролей", self.open_brute))
         if self.progress.test_passed(2) or self.progress.level_done(2):
@@ -136,8 +161,6 @@ class MainWindow(QMainWindow):
             buttons.append(("Расшифровка БД", self.open_db_decrypt))
         if self.progress.test_passed(3) or self.progress.level_done(3):
             buttons.append(("Поиск резервных копий", self.open_backup_search))
-        buttons.append(("Теория (общая)", self.open_theory_all))
-
         for label, cb in buttons:
             b = QPushButton(label)
             b.clicked.connect(cb)
@@ -189,7 +212,11 @@ class MainWindow(QMainWindow):
 
     def open_practice(self, num: int):
         if num == 1:
-            self.open_brute()
+            dlg = dialogs.LoginDialog(self)
+            dlg.exec()
+            if dlg.ok:
+                self.progress.set("level1_authenticated", True)
+                self._update_level1_completion()
         elif num == 2:
             self.open_checksum()
         elif num == 3:
@@ -207,6 +234,13 @@ class MainWindow(QMainWindow):
         dlg.exec()
         if dlg.found:
             self.progress.set("level1_password_found", True)
+            self._update_level1_completion()
+
+    def _update_level1_completion(self):
+        if (
+            self.progress.get("level1_password_found")
+            and self.progress.get("level1_authenticated")
+        ):
             self.progress.mark_level_done(1)
             self.refresh_levels()
             self.refresh_tools()
@@ -215,9 +249,9 @@ class MainWindow(QMainWindow):
     def open_checksum(self):
         dlg = dialogs.ChecksumDialog(self.registry, self)
         dlg.exec()
-        if dlg.done:
+        if dlg.completed:
             # проверяем, что в реестре новая КС и она совпадает с вычисленной
-            db_path = self.registry.get("HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Path")
+            db_path = EXPECTED_DB_PATH
             if db_path and os.path.exists(db_path):
                 with open(db_path, "rb") as f:
                     expected = compute_checksum(f.read(), "crc32")
@@ -248,11 +282,12 @@ class MainWindow(QMainWindow):
     def open_db_decrypt(self):
         dlg = dialogs.DbDecryptDialog(self.registry, self)
         dlg.exec()
-        if dlg.done:
+        if dlg.completed:
             self.progress.set("backup_paths_known", True)
+            self.progress.mark_level_done(4)
+            self.refresh_levels()
             self.refresh_tools()
-            QMessageBox.information(self, "БД расшифрована",
-                                    "Пути к резервным копиям стали известны.")
+            self.refresh_status()
 
     def open_backup_search(self):
         if not self.progress.get("backup_paths_known"):
@@ -261,9 +296,8 @@ class MainWindow(QMainWindow):
             return
         dlg = dialogs.BackupSearchDialog(self.registry, self)
         dlg.exec()
-        if dlg.done:
+        if dlg.completed:
             self.progress.mark_level_done(3)
-            self.progress.mark_level_done(4)
             self.progress.set("backup_deleted", True)
             self.refresh_levels()
             self.refresh_tools()

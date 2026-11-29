@@ -5,7 +5,7 @@
       "CLSID": "{A1B2C3D4-1111-2222-3333-444455556666}",
       "Shell": {
         "Open": {
-          "Command": "C:\\Program Files\\ITKey\\itkey.exe \"%1\""
+          "Command": "C:\\Users\\ITKey\\ITKey.exe \"%1\""
         }
       }
     },
@@ -16,7 +16,6 @@
   "HKEY_CURRENT_USER": {
     "Software": {
       "ITKey": {
-        "BackupPaths": "data/db/backups/backup_1.db;data/db/backups/backup_2.db",
         "LastLevel": "4",
         "User": "admin"
       }
@@ -31,10 +30,10 @@
       "ITKey": {
         "Database": {
           "Path": "data/db/itkey.db",
-          "Checksum": "00000000"
+          "Checksum": "A13BF872"
         },
         "Version": "1.0.0",
-        "InstallPath": "C:\\Program Files\\ITKey"
+        "InstallPath": "data/db/itkey.db"
       },
       "Microsoft": {
         "Windows": {
@@ -59,7 +58,7 @@
       "CurrentControlSet": {
         "Services": {
           "ITKeyService": {
-            "ImagePath": "C:\\Program Files\\ITKey\\itkey.exe --service",
+            "ImagePath": "C:\\Users\\ITKey\\ITKey.exe --service",
             "Start": "2"
           }
         }

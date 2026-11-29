@@ -12,6 +12,10 @@ from core.auth import check as auth_check
 from core.backup import all_deleted, delete_backup, list_backups
 from core.brute import brute as brute_gen
 from core.checksum import compute as compute_checksum
+from core.constants import (
+    BACKUP_PATHS, EXPECTED_DB_PATH, EXPECTED_ENCRYPTION_KEY,
+    EXPECTED_PROGRAM_PATH,
+)
 from core.crypto import decrypt_db, encrypt_db
 from core.registry import Registry
 
@@ -35,28 +39,17 @@ class BruteDialog(QDialog):
         self.length_spin.setSpecialValueText("")
         self.length_spin.setValue(0)
         self.path_edit = QLineEdit()
-        self.path_edit.setPlaceholderText("Путь к программе (обязательно)")
-        browse = QPushButton("…")
-        browse.setFixedWidth(30)
-        browse.clicked.connect(self._browse)
-        path_row = QHBoxLayout()
-        path_row.addWidget(self.path_edit)
-        path_row.addWidget(browse)
+        self.path_edit.setPlaceholderText("Введите путь к программе")
 
         form.addRow("Логин:", self.login_edit)
         form.addRow("Длина:", self.length_spin)
-        form.addRow("Путь:", path_row)
+        form.addRow("Путь к программе:", self.path_edit)
         lay.addLayout(form)
 
         run_btn = QPushButton("Начать перебор")
         run_btn.setObjectName("primary")
         run_btn.clicked.connect(self._run)
         lay.addWidget(run_btn)
-
-    def _browse(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Выберите программу")
-        if p:
-            self.path_edit.setText(p)
 
     def _run(self):
         length = self.length_spin.value()
@@ -66,9 +59,9 @@ class BruteDialog(QDialog):
             QMessageBox.warning(self, "Путь не указан",
                                 "Укажите путь к программе.")
             return
-        if not os.path.isfile(program_path):
-            QMessageBox.warning(self, "Файл не найден",
-                                "Указанный путь к программе не существует.")
+        if program_path != EXPECTED_PROGRAM_PATH:
+            QMessageBox.warning(self, "Неверный путь",
+                                f"Введите путь: {EXPECTED_PROGRAM_PATH}")
             return
         if length == 0:
             QMessageBox.warning(self, "Длина не указана",
@@ -129,21 +122,16 @@ class ChecksumDialog(QDialog):
         self.registry = registry
         self.setWindowTitle("Алгоритм вычисления КС")
         self.resize(640, 460)
-        self.done = False
+        self.completed = False
 
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.method = QComboBox()
         self.method.addItems(["CRC32", "SHA-256", "Паритет"])
-        self.path_edit = QLineEdit("data/db/itkey.db")
-        browse = QPushButton("…")
-        browse.setFixedWidth(30)
-        browse.clicked.connect(self._browse)
-        path_row = QHBoxLayout()
-        path_row.addWidget(self.path_edit)
-        path_row.addWidget(browse)
+        self.path_edit = QLineEdit()
+        self.path_edit.setPlaceholderText("Введите путь к БД из реестра")
         form.addRow("Метод:", self.method)
-        form.addRow("Файл БД:", path_row)
+        form.addRow("Файл БД (путь из реестра):", self.path_edit)
         lay.addLayout(form)
 
         calc = QPushButton("Вычислить")
@@ -155,16 +143,14 @@ class ChecksumDialog(QDialog):
         lay.addWidget(QLabel("Вычисленная КС:"))
         lay.addWidget(self.result)
 
-        lay.addWidget(QLabel("Значение КС в реестре (клик → копировать → заменить):"))
-        self.reg_value = QLineEdit(
-            self.registry.get("HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Checksum") or ""
-        )
-        self.reg_value.setReadOnly(True)
-        self.reg_value.mousePressEvent = self._copy_reg  # type: ignore[assignment]
-        lay.addWidget(self.reg_value)
+        lay.addWidget(QLabel("Значение КС в реестре:"))
+        self.registry_value = QLineEdit()
+        self.registry_value.setPlaceholderText("Введите текущую КС из реестра")
+        lay.addWidget(self.registry_value)
 
+        lay.addWidget(QLabel("Новая КС:"))
         self.new_value = QLineEdit()
-        self.new_value.setPlaceholderText("Введите новую КС (CRC32)")
+        self.new_value.setPlaceholderText("Введите рассчитанную КС")
         lay.addWidget(self.new_value)
 
         replace = QPushButton("Заменить значение в реестре")
@@ -172,14 +158,21 @@ class ChecksumDialog(QDialog):
         replace.clicked.connect(self._replace)
         lay.addWidget(replace)
 
-    def _browse(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Выберите файл БД")
-        if p:
-            self.path_edit.setText(p)
+        close_btn = QPushButton("Закрыть")
+        close_btn.clicked.connect(self.reject)
+        lay.addWidget(close_btn)
 
     def _compute(self):
         path = self.path_edit.text().strip()
-        if not os.path.exists(path):
+        if not path:
+            QMessageBox.warning(self, "Путь не указан",
+                                "Найдите путь к БД в реестре и введите его.")
+            return
+        if path != EXPECTED_DB_PATH:
+            QMessageBox.warning(self, "Неверный путь",
+                                f"Введите путь: {EXPECTED_DB_PATH}")
+            return
+        if not os.path.isfile(path):
             QMessageBox.warning(self, "Нет файла", f"Файл не найден: {path}")
             return
         with open(path, "rb") as f:
@@ -187,20 +180,29 @@ class ChecksumDialog(QDialog):
         method = {"CRC32": "crc32", "SHA-256": "sha256", "Паритет": "parity"}[self.method.currentText()]
         self.result.setText(compute_checksum(data, method))
 
-    def _copy_reg(self, _event):
-        QMessageBox.information(self, "Контрольная сумма скопирована",
-                                self.reg_value.text())
-
     def _replace(self):
+        old_val = self.registry_value.text().strip()
         val = self.new_value.text().strip()
+        registry_val = self.registry.get(
+            "HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Checksum"
+        )
+        if not old_val:
+            QMessageBox.warning(self, "Значение КС не указано",
+                                "Введите текущее значение КС из реестра.")
+            return
+        if old_val != registry_val:
+            QMessageBox.warning(self, "Старая КС не совпадает",
+                                "Введённое значение КС не совпадает с реестром.")
+            return
         if not val:
-            QMessageBox.warning(self, "Пусто", "Введите новую КС.")
+            QMessageBox.warning(self, "Пусто",
+                                "Введите новую рассчитанную КС.")
             return
         self.registry.set_value(
             "HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Checksum", val
         )
-        self.reg_value.setText(val)
-        self.done = True
+        self.registry_value.setText(val)
+        self.completed = True
         QMessageBox.information(self, "Готово", "Значение КС заменено в реестре.")
 
 
@@ -244,6 +246,8 @@ class RegistryEditorDialog(QDialog):
     def _on_click(self, item: QTreeWidgetItem, _col: int):
         # клик по значению → копирование в буфер с warning-окном
         if item.data(0, Qt.UserRole) == "value":
+            if item.text(0) in ("BackupPath1", "BackupPath2"):
+                return
             from PySide6.QtWidgets import QApplication
             QApplication.clipboard().setText(item.text(1))
             QMessageBox.information(self, "Скопировано", item.text(1))
@@ -260,16 +264,10 @@ class DbCryptoDialog(QDialog):
 
         lay = QVBoxLayout(self)
         form = QFormLayout()
-        self.path_edit = QLineEdit("data/db/itkey.db")
-        browse = QPushButton("…")
-        browse.setFixedWidth(30)
-        browse.clicked.connect(self._browse)
-        row = QHBoxLayout()
-        row.addWidget(self.path_edit)
-        row.addWidget(browse)
-        form.addRow("Путь к БД:", row)
-        self.serial_edit = QLineEdit("WD-WCC4N1234567")
-        form.addRow("Серийник винчестера:", self.serial_edit)
+        self.path_edit = QLineEdit(EXPECTED_DB_PATH)
+        form.addRow("Путь к БД:", self.path_edit)
+        self.serial_edit = QLineEdit(EXPECTED_ENCRYPTION_KEY)
+        form.addRow("Ключ шифрования:", self.serial_edit)
         lay.addLayout(form)
 
         btn = QPushButton("Зашифровать")
@@ -277,13 +275,18 @@ class DbCryptoDialog(QDialog):
         btn.clicked.connect(self._encrypt)
         lay.addWidget(btn)
 
-    def _browse(self):
-        p, _ = QFileDialog.getOpenFileName(self, "Выберите БД")
-        if p:
-            self.path_edit.setText(p)
-
     def _encrypt(self):
-        msg = encrypt_db(self.serial_edit.text().strip(), self.path_edit.text().strip())
+        db_path = self.path_edit.text().strip()
+        encryption_key = self.serial_edit.text().strip()
+        if db_path != EXPECTED_DB_PATH:
+            QMessageBox.warning(self, "Неверный путь",
+                                f"Введите путь: {EXPECTED_DB_PATH}")
+            return
+        if encryption_key != EXPECTED_ENCRYPTION_KEY:
+            QMessageBox.warning(self, "Неверный ключ",
+                                "Введите правильный ключ шифрования.")
+            return
+        msg = encrypt_db(encryption_key, db_path)
         QMessageBox.information(self, "Результат", msg)
 
 
@@ -295,25 +298,19 @@ class DbDecryptDialog(QDialog):
         super().__init__(parent)
         self.registry = registry
         self.setWindowTitle("Расшифровка БД")
-        self.resize(640, 280)
-        self.done = False
+        self.resize(640, 340)
+        self.completed = False
 
         lay = QVBoxLayout(self)
         form = QFormLayout()
 
-        self.path_edit = QLineEdit(
-            self.registry.get("HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Path") or "data/db/itkey.db"
-        )
-        self.path_edit.setReadOnly(True)
-        self.path_edit.mousePressEvent = self._copy_path  # type: ignore[assignment]
-        form.addRow("Путь к БД (клик → копировать):", self.path_edit)
+        self.path_edit = QLineEdit()
+        self.path_edit.setPlaceholderText("Введите путь к БД")
+        form.addRow("Путь к БД:", self.path_edit)
 
-        self.serial_edit = QLineEdit(
-            self.registry.get("HKEY_LOCAL_MACHINE\\HARDWARE\\DEVICEMAP\\HarddiskSerial") or ""
-        )
-        self.serial_edit.setReadOnly(True)
-        self.serial_edit.mousePressEvent = self._copy_serial  # type: ignore[assignment]
-        form.addRow("Серийник винчестера (клик → копировать):", self.serial_edit)
+        self.key_edit = QLineEdit()
+        self.key_edit.setPlaceholderText("Введите ключ шифрования")
+        form.addRow("Ключ шифрования:", self.key_edit)
 
         lay.addLayout(form)
 
@@ -326,21 +323,43 @@ class DbDecryptDialog(QDialog):
         self.log.setWordWrap(True)
         lay.addWidget(self.log)
 
-    def _copy_path(self, _e):
-        from PySide6.QtWidgets import QApplication
-        QApplication.clipboard().setText(self.path_edit.text())
-        QMessageBox.information(self, "Скопировано", "Путь к БД скопирован")
-
-    def _copy_serial(self, _e):
-        from PySide6.QtWidgets import QApplication
-        QApplication.clipboard().setText(self.serial_edit.text())
-        QMessageBox.information(self, "Скопировано", "Серийный номер скопирован")
+    def _publish_backup_paths(self):
+        registry_key = "HKEY_CURRENT_USER\\Software\\ITKey"
+        self.registry.set_value(f"{registry_key}\\BackupPath1", BACKUP_PATHS[0])
+        self.registry.set_value(f"{registry_key}\\BackupPath2", BACKUP_PATHS[1])
+        path1 = self.registry.get(f"{registry_key}\\BackupPath1")
+        path2 = self.registry.get(f"{registry_key}\\BackupPath2")
+        if not path1 or not path2:
+            raise RuntimeError("Не удалось сохранить пути резервных копий в реестр.")
+        return (
+            "База расшифрована, найдены резервные копии (2)\n"
+            f"Путь 1: {path1}\n"
+            f"Путь 2: {path2}"
+        )
 
     def _decrypt(self):
-        msg = decrypt_db(self.serial_edit.text().strip(), self.path_edit.text().strip())
+        db_path = self.path_edit.text().strip()
+        encryption_key = self.key_edit.text().strip()
+        if not db_path:
+            QMessageBox.warning(self, "Путь не указан", "Введите путь к БД.")
+            return
+        if db_path != EXPECTED_DB_PATH:
+            QMessageBox.warning(self, "Неверный путь",
+                                f"Введите путь: {EXPECTED_DB_PATH}")
+            return
+        if not encryption_key:
+            QMessageBox.warning(self, "Ключ не указан", "Введите ключ шифрования.")
+            return
+        if encryption_key != EXPECTED_ENCRYPTION_KEY:
+            QMessageBox.warning(self, "Неверный ключ",
+                                "Введите правильный ключ шифрования.")
+            return
+        msg = decrypt_db(encryption_key, db_path)
+        if msg.startswith("БД расшифрована") or msg == "Зашифрованная БД не найдена":
+            msg = self._publish_backup_paths()
+            self.completed = True
         self.log.setText(msg)
-        if msg.startswith("БД расшифрована"):
-            self.done = True
+        if self.completed:
             QMessageBox.information(self, "Готово", msg)
 
 
@@ -353,16 +372,18 @@ class BackupSearchDialog(QDialog):
         self.registry = registry
         self.setWindowTitle("Поиск резервных копий")
         self.resize(720, 460)
-        self.done = False
+        self.completed = False
 
         lay = QVBoxLayout(self)
 
+        path1 = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\BackupPath1")
+        path2 = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\BackupPath2")
         self.paths_label = QLabel(
-            "Пути к резервным копиям (клик → копировать):\n" +
-            (self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\BackupPaths") or "—")
+            "Пути к резервным копиям:\n"
+            f"Путь 1: {path1 or '—'}\n"
+            f"Путь 2: {path2 or '—'}"
         )
         self.paths_label.setWordWrap(True)
-        self.paths_label.mousePressEvent = self._copy_paths  # type: ignore[assignment]
         lay.addWidget(self.paths_label)
 
         self.list = QListWidget()
@@ -379,13 +400,6 @@ class BackupSearchDialog(QDialog):
 
         self._refresh()
 
-    def _copy_paths(self, _e):
-        from PySide6.QtWidgets import QApplication
-        QApplication.clipboard().setText(
-            self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\BackupPaths") or ""
-        )
-        QMessageBox.information(self, "Скопировано", "Путь к резервной копии скопирован")
-
     def _refresh(self):
         self.list.clear()
         backups = list_backups()
@@ -393,7 +407,7 @@ class BackupSearchDialog(QDialog):
             self.list.addItem(QListWidgetItem(b))
         if not backups:
             self.list.addItem(QListWidgetItem("Резервные копии удалены"))
-            self.done = True
+            self.completed = True
             self.accept()
 
     def _delete_selected(self):

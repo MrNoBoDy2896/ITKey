@@ -56,3 +56,18 @@ class Registry:
         node[parts[-1]] = value
         self.save()
         return True
+
+    def delete_value(self, path: str) -> bool:
+        parts = [p for p in path.split("\\") if p]
+        if not parts:
+            return False
+        node = self.data
+        for part in parts[:-1]:
+            if not isinstance(node, dict) or part not in node:
+                return False
+            node = node[part]
+        if not isinstance(node, dict) or parts[-1] not in node:
+            return False
+        del node[parts[-1]]
+        self.save()
+        return True

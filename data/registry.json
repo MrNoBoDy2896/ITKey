@@ -1,1 +1,125 @@
-{}
+{
+  "HKEY_CLASSES_ROOT": {
+    "ITKey.Document": {
+      "Default": "ITKey.Document",
+      "CLSID": "{A1B2C3D4-1111-2222-3333-444455556666}",
+      "Shell": {
+        "Open": {
+          "Command": "C:\\Program Files\\ITKey\\itkey.exe \"%1\""
+        }
+      }
+    },
+    ".itk": {
+      "Default": "ITKey.Document"
+    }
+  },
+  "HKEY_CURRENT_USER": {
+    "Software": {
+      "ITKey": {
+        "BackupPaths": "data/db/backups/backup_1.db;data/db/backups/backup_2.db",
+        "LastLevel": "4",
+        "User": "admin"
+      }
+    },
+    "Environment": {
+      "TEMP": "%USERPROFILE%\\AppData\\Local\\Temp",
+      "PATH": "%USERPROFILE%\\AppData\\Local\\Microsoft\\WindowsApps"
+    }
+  },
+  "HKEY_LOCAL_MACHINE": {
+    "SOFTWARE": {
+      "ITKey": {
+        "Database": {
+          "Path": "data/db/itkey.db",
+          "Checksum": "00000000"
+        },
+        "Version": "1.0.0",
+        "InstallPath": "C:\\Program Files\\ITKey"
+      },
+      "Microsoft": {
+        "Windows": {
+          "CurrentVersion": "10.0"
+        }
+      }
+    },
+    "HARDWARE": {
+      "DEVICEMAP": {
+        "HarddiskSerial": "WD-WCC4N1234567",
+        "CpuType": "x86_64",
+        "BiosDate": "2023-04-12"
+      },
+      "DESCRIPTION": {
+        "System": {
+          "BiosVersion": "1.15.2",
+          "VideoBiosVersion": "NVIDIA 535.98"
+        }
+      }
+    },
+    "SYSTEM": {
+      "CurrentControlSet": {
+        "Services": {
+          "ITKeyService": {
+            "ImagePath": "C:\\Program Files\\ITKey\\itkey.exe --service",
+            "Start": "2"
+          }
+        }
+      }
+    }
+  },
+  "HKEY_USERS": {
+    ".DEFAULT": {
+      "Software": {
+        "ITKey": {
+          "Theme": "dark"
+        }
+      }
+    },
+    "S-1-5-18": {
+      "Software": {
+        "ITKey": {
+          "Role": "SYSTEM"
+        }
+      }
+    },
+    "S-1-5-21-1004336348-1177238915-682003330-1001": {
+      "Software": {
+        "ITKey": {
+          "Role": "User",
+          "User": "admin"
+        }
+      }
+    }
+  },
+  "HKEY_CURRENT_CONFIG": {
+    "Software": {
+      "Fonts": {
+        "DefaultFont": "Segoe UI"
+      }
+    },
+    "System": {
+      "CurrentControlSet": {
+        "Control": {
+          "VIDEO": {
+            "Resolution": "1920x1080"
+          }
+        }
+      }
+    }
+  },
+  "HKEY_PERFORMANCE_DATA": {
+    "Global": {
+      "Counter": "0",
+      "PerfDisk": "0",
+      "PerfOS": "0"
+    }
+  },
+  "HKEY_DYN_DATA": {
+    "Config Manager": {
+      "Enum": "0",
+      "Status": "0"
+    },
+    "PerfStats": {
+      "StatData": "0"
+    }
+  }
+}

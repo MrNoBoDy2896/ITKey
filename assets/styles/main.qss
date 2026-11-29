@@ -1,1 +1,15 @@
-/* Application styles */
+QWidget { font-family: 'Segoe UI', Arial; font-size: 14px; color: #e6e6e6; background: #1e1f26; }
+QFrame#header { background: #262830; border-bottom: 2px solid #3d4a6b; }
+QLabel#title { font-size: 22px; font-weight: bold; color: #ffd166; }
+QPushButton { background: #2f3a58; border: 1px solid #4b5b86; border-radius: 6px; padding: 6px 12px; }
+QPushButton:hover { background: #3a4670; }
+QPushButton:disabled { color: #777; background: #2a2c34; border-color: #3a3a3a; }
+QPushButton#primary { background: #d97706; border-color: #f59e0b; font-weight: bold; }
+QPushButton#primary:hover { background: #f59e0b; }
+QListWidget { background: #23242b; border: 1px solid #353a4a; border-radius: 6px; }
+QListWidget::item { padding: 6px; }
+QListWidget::item:selected { background: #3a4670; }
+QTextEdit, QPlainTextEdit, QLineEdit { background: #23242b; border: 1px solid #353a4a; border-radius: 4px; padding: 4px; }
+QLabel#warning { color: #ffcc66; font-weight: bold; }
+QLabel#ok { color: #6ee7b7; font-weight: bold; }
+QScrollArea { border: none; }

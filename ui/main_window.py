@@ -1,6 +1,7 @@
 import os
+import sys
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
     QMainWindow, QMessageBox, QPushButton, QScrollArea, QStackedWidget,
@@ -17,6 +18,16 @@ from ui import dialogs
 from ui.theory_panel import TheoryPanel
 from ui.theory_all import TheoryAllPanel
 from ui.test_panel import TestPanel
+
+def get_resource_path(relative_path):
+    """Получение абсолютного пути к ресурсу, совместимое с обычным запуском и упакованным exe"""
+    if hasattr(sys, '_MEIPASS'):
+        # PyInstaller после упаковки распаковывает ресурсы во временную папку
+        base_path = sys._MEIPASS
+    else:
+        # Ресурсы находятся рядом с исходниками, а не зависят от cwd.
+        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(base_path, relative_path)
 
 
 LEVELS = {
@@ -35,6 +46,11 @@ class MainWindow(QMainWindow):
         self.resize(1100, 720)
 
         self.progress = Progress()
+        self._celebration_shown = self.progress.all_done()
+        self._celebration_timer = QTimer(self)
+        self._celebration_timer.setSingleShot(True)
+        self._celebration_timer.setInterval(3000)
+        self._celebration_timer.timeout.connect(self._show_celebration)
         self.registry = Registry()
         self.theme = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\Theme") or "dark"
         if self.theme not in ("dark", "light"):
@@ -135,7 +151,9 @@ class MainWindow(QMainWindow):
 
     def _apply_theme(self):
         filename = "main.qss" if self.theme == "dark" else "light.qss"
-        stylesheet_path = os.path.join("assets", "styles", filename)
+        stylesheet_path = get_resource_path(
+            os.path.join("assets", "styles", filename)
+        )
         with open(stylesheet_path, "r", encoding="utf-8") as stylesheet:
             QApplication.instance().setStyleSheet(stylesheet.read())
 
@@ -283,8 +301,15 @@ class MainWindow(QMainWindow):
     def refresh_status(self):
         done = sum(1 for l in LEVELS if self.progress.level_done(l))
         self.status_label.setText(f"Пройдено уровней: {done}/4")
-        if self.progress.all_done():
+        all_done = self.progress.all_done()
+        if all_done:
             self.status_label.setText("Все уровни пройдены")
+            if not self._celebration_shown:
+                self._celebration_shown = True
+                self._celebration_timer.start()
+
+    def _show_celebration(self):
+        dialogs.CongratulationsDialog(self).exec()
 
     # ---------- навигация ----------
     def _show(self, widget: QWidget):

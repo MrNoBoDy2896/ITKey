@@ -1,9 +1,9 @@
 import os
-import time
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QComboBox, QDialog, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView,
+    QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
     QSpinBox, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
 )
@@ -31,6 +31,10 @@ class BruteDialog(QDialog):
         self.setWindowIcon(load_icon("key"))
         self.resize(520, 220)
         self.found = False
+        self._wait_dialog = None
+        self._spinner_label = None
+        self._spinner_frame = 0
+        self._spinner_frames = ("◴", "◷", "◶", "◵")
 
         lay = QVBoxLayout(self)
 
@@ -48,10 +52,18 @@ class BruteDialog(QDialog):
         form.addRow("Путь к программе:", self.path_edit)
         lay.addLayout(form)
 
-        run_btn = QPushButton("Начать перебор")
+        run_btn = QPushButton("Перебрать пароль")
         run_btn.setObjectName("primary")
         run_btn.clicked.connect(self._run)
         lay.addWidget(run_btn)
+
+        self._wait_timer = QTimer(self)
+        self._wait_timer.setInterval(180)
+        self._wait_timer.timeout.connect(self._update_brute_wait)
+        self._finish_wait_timer = QTimer(self)
+        self._finish_wait_timer.setSingleShot(True)
+        self._finish_wait_timer.setInterval(5000)
+        self._finish_wait_timer.timeout.connect(self._finish_brute_wait)
 
     def _run(self):
         length = self.length_spin.value()
@@ -73,13 +85,95 @@ class BruteDialog(QDialog):
             QMessageBox.warning(self, "Длина не поддерживается",
                                 "Перебор для длины ≠ 8 не поддерживается в демо.")
             return
+
+        self._wait_dialog = QDialog(
+            self, Qt.Dialog | Qt.CustomizeWindowHint | Qt.WindowTitleHint
+        )
+        self._wait_dialog.setWindowTitle("Ожидание")
+        self._wait_dialog.setWindowModality(Qt.WindowModal)
+        self._wait_dialog.setFixedSize(300, 120)
+        wait_layout = QVBoxLayout(self._wait_dialog)
+        self._spinner_label = QLabel("◴")
+        self._spinner_label.setAlignment(Qt.AlignCenter)
+        self._spinner_label.setStyleSheet("font-size: 32px;")
+        wait_layout.addWidget(self._spinner_label)
+        wait_layout.addWidget(
+            QLabel("Выполняется перебор пароля..."), alignment=Qt.AlignCenter
+        )
+        self._wait_dialog.show()
+        self._wait_timer.start()
+        self._finish_wait_timer.start()
+
+    def _update_brute_wait(self):
+        self._spinner_frame = (self._spinner_frame + 1) % len(
+            self._spinner_frames
+        )
+        self._spinner_label.setText(self._spinner_frames[self._spinner_frame])
+
+    def _finish_brute_wait(self):
+        self._wait_timer.stop()
+        self._wait_dialog.close()
+        self._wait_dialog.deleteLater()
+        self._wait_dialog = None
+        self._spinner_label = None
+
+        length = self.length_spin.value()
+        login = self.login_edit.text().strip() or "admin"
         for candidate in brute_gen(length=length):
             if auth_check(login, candidate):
                 self.found = True
-                time.sleep(5)  # пауза, чтобы пользователь успел увидеть найденный пароль
                 QMessageBox.warning(self, "Готово",
                                     f"Пароль подобран — {candidate}")
                 return
+
+
+class CongratulationsDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Поздравляем!")
+        self.setWindowIcon(load_icon("itkey"))
+        self.setFixedSize(440, 240)
+
+        layout = QVBoxLayout(self)
+        self.animation_label = QLabel("★  ✦  ★  ✦  ★")
+        self.animation_label.setAlignment(Qt.AlignCenter)
+        self.animation_label.setStyleSheet("font-size: 30px;")
+        layout.addWidget(self.animation_label)
+
+        title = QLabel("Поздравляем!")
+        title.setAlignment(Qt.AlignCenter)
+        title.setStyleSheet("font-size: 26px; font-weight: bold;")
+        layout.addWidget(title)
+
+        message = QLabel("Вы успешно прошли все 4 уровня!\n Осталось всего-то лишь составить отчет и защитить его.")
+        message.setAlignment(Qt.AlignCenter)
+        layout.addWidget(message)
+
+        close_button = QPushButton("Ура!")
+        close_button.setObjectName("primary")
+        close_button.clicked.connect(self.accept)
+        layout.addWidget(close_button)
+
+        self._animation_frames = (
+            "★  ✦  ★  ✦  ★",
+            "✦  ★  ✦  ★  ✦",
+            "✧  ★  ✧  ★  ✧",
+            "★  ✧  ★  ✧  ★",
+        )
+        self._animation_frame = 0
+        self._animation_timer = QTimer(self)
+        self._animation_timer.setInterval(350)
+        self._animation_timer.timeout.connect(self._animate)
+        self.finished.connect(self._animation_timer.stop)
+        self._animation_timer.start()
+
+    def _animate(self):
+        self._animation_frame = (self._animation_frame + 1) % len(
+            self._animation_frames
+        )
+        self.animation_label.setText(
+            self._animation_frames[self._animation_frame]
+        )
 
 
 # ============================================================
@@ -225,6 +319,7 @@ class RegistryEditorDialog(QDialog):
         lay = QVBoxLayout(self)
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Ключ / параметр", "Значение"])
+        self.tree.header().setSectionResizeMode(QHeaderView.Stretch)
         self.tree.itemClicked.connect(self._on_click)
         lay.addWidget(self.tree, 1)
 

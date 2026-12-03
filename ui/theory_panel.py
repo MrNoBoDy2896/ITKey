@@ -1,7 +1,8 @@
 import json
 import os
+import sys
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
@@ -46,17 +47,40 @@ class TheoryPanel(QWidget):
         lay.setSpacing(10)
 
         data = self._load_theory(level)
-        title = QLabel(f"<h2>{data.get('title', f'Уровень {level}')}</h2>")
+        title = QLabel(
+            f"<h2>{data.get('title') or data.get('document_title') or f'Уровень {level}'}</h2>"
+        )
         title.setWordWrap(True)
         lay.addWidget(title)
 
         for sec in data.get("sections", []):
-            h = QLabel(f"<b>{sec.get('h', '')}</b>")
+            h = QLabel(f"<b>{sec.get('h') or sec.get('title', '')}</b>")
             h.setWordWrap(True)
-            p = QLabel(sec.get("p", ""))
-            p.setWordWrap(True)
             lay.addWidget(h)
-            lay.addWidget(p)
+
+            content = sec.get("p")
+            if content is None:
+                content = sec.get("content", "")
+
+            if isinstance(content, list):
+                paragraphs = content
+            else:
+                paragraphs = [content]
+
+            for paragraph in paragraphs:
+                p = QLabel(str(paragraph))
+                p.setWordWrap(True)
+                p.setTextInteractionFlags(Qt.TextSelectableByMouse)
+                lay.addWidget(p)
+
+        conclusion = data.get("conclusion")
+        if conclusion:
+            heading = QLabel("<b>Заключение</b>")
+            lay.addWidget(heading)
+            paragraph = QLabel(conclusion)
+            paragraph.setWordWrap(True)
+            paragraph.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            lay.addWidget(paragraph)
 
         lay.addStretch()
 
@@ -96,7 +120,11 @@ class TheoryPanel(QWidget):
 
     @staticmethod
     def _load_theory(level: int) -> dict:
-        path = os.path.join("data", "theory", f"theory_level{level}.json")
+        if hasattr(sys, "_MEIPASS"):
+            base_path = sys._MEIPASS
+        else:
+            base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = os.path.join(base_path, "data", "theory", f"theory_level{level}.json")
         if os.path.exists(path):
             try:
                 with open(path, "r", encoding="utf-8") as f:

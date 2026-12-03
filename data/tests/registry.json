@@ -1,100 +1,66 @@
 {
   "HKEY_CLASSES_ROOT": {
-    ".itk": {
-      "Default": "ITKey.Document"
-    },
     "ITKey.Document": {
-      "Default": "Документ ITKey",
+      "Default": "ITKey.Document",
       "CLSID": "{A1B2C3D4-1111-2222-3333-444455556666}",
       "Shell": {
         "Open": {
-          "Command": "C:\\Program Files\\ITKey\\itkey.exe \"%1\""
+          "Command": "C:\\Users\\ITKey\\ITKey.exe \"%1\""
         }
       }
+    },
+    ".itk": {
+      "Default": "ITKey.Document"
     }
   },
   "HKEY_CURRENT_USER": {
-    "Environment": {
-      "TEMP": "C:\\Users\\User\\AppData\\Local\\Temp",
-      "TMP": "C:\\Users\\User\\AppData\\Local\\Temp",
-      "PATH": "C:\\Users\\User\\AppData\\Local\\Microsoft\\WindowsApps"
-    },
     "Software": {
       "ITKey": {
-        "LastLevel": "1",
-        "Theme": "dark",
-        "User": "admin"
-      },
-      "Microsoft": {
-        "Windows": {
-          "CurrentVersion": {
-            "Run": {
-              "OneDrive": "C:\\Users\\User\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe"
-            }
-          }
-        }
+        "LastLevel": "4",
+        "User": "admin",
+        "Theme": "light"
       }
+    },
+    "Environment": {
+      "TEMP": "%USERPROFILE%\\AppData\\Local\\Temp",
+      "PATH": "%USERPROFILE%\\AppData\\Local\\Microsoft\\WindowsApps"
     }
   },
   "HKEY_LOCAL_MACHINE": {
-    "HARDWARE": {
-      "DESCRIPTION": {
-        "System": {
-          "BiosDate": "2024-02-15",
-          "BiosVersion": "V1.18",
-          "SystemManufacturer": "Dell Inc.",
-          "SystemProductName": "OptiPlex 7010",
-          "VideoBiosVersion": "NVIDIA 555.99"
-        }
-      },
-      "DEVICEMAP": {
-        "HarddiskSerial": "WD-WCC4N1234567",
-        "Keyboard": "PS/2 Keyboard",
-        "Pointer": "USB Mouse"
-      }
-    },
     "SOFTWARE": {
       "ITKey": {
         "Database": {
           "Path": "data/db/itkey.db",
-          "Checksum": "A13BF872",
-          "BackupFolder": "data/db/backups"
+          "Checksum": "A13BF872"
         },
-        "InstallDate": "2026-11-29",
-        "InstallPath": "data/db/itkey.db",
-        "Publisher": "ITKey Training",
-        "Version": "1.0.0"
+        "Version": "1.0.0",
+        "InstallPath": "data/db/itkey.db"
       },
       "Microsoft": {
         "Windows": {
-          "CurrentVersion": {
-            "CurrentBuild": "22631",
-            "DisplayVersion": "23H2",
-            "ProductName": "Windows 11 Pro",
-            "ProgramFilesDir": "C:\\Program Files"
-          }
+          "CurrentVersion": "10.0"
+        }
+      }
+    },
+    "HARDWARE": {
+      "DEVICEMAP": {
+        "HarddiskSerial": "WD-WCC4N1234567",
+        "CpuType": "x86_64",
+        "BiosDate": "2023-04-12"
+      },
+      "DESCRIPTION": {
+        "System": {
+          "BiosVersion": "1.15.2",
+          "VideoBiosVersion": "NVIDIA 535.98"
         }
       }
     },
     "SYSTEM": {
       "CurrentControlSet": {
-        "Control": {
-          "ComputerName": {
-            "ActiveComputerName": {
-              "ComputerName": "PC-TRAINING-01"
-            }
-          },
-          "TimeZoneInformation": {
-            "ActiveTimeBias": "-180",
-            "TimeZoneKeyName": "Russia Standard Time"
-          }
-        },
         "Services": {
           "ITKeyService": {
-            "Description": "Служба учебной базы данных ITKey",
-            "ImagePath": "C:\\Program Files\\ITKey\\itkey.exe --service",
-            "Start": "2",
-            "Type": "16"
+            "ImagePath": "C:\\Users\\ITKey\\ITKey.exe --service",
+            "Start": "2"
           }
         }
       }
@@ -104,22 +70,21 @@
     ".DEFAULT": {
       "Software": {
         "ITKey": {
-          "Role": "Guest",
-          "Theme": "light"
+          "Theme": "dark"
         }
       }
     },
-    "S-1-5-18": {
+    "SYSTEM": {
       "Software": {
         "ITKey": {
           "Role": "SYSTEM"
         }
       }
     },
-    "S-1-5-21-1004336348-1177238915-682003330-1001": {
+    "admin": {
       "Software": {
         "ITKey": {
-          "Role": "Administrator",
+          "Role": "User",
           "User": "admin"
         }
       }
@@ -135,27 +100,26 @@
       "CurrentControlSet": {
         "Control": {
           "VIDEO": {
-            "Resolution": "1920x1080",
-            "RefreshRate": "60"
+            "Resolution": "1920x1080"
           }
         }
       }
     }
   },
   "HKEY_PERFORMANCE_DATA": {
-    "2": "Global",
-    "4": "Memory",
-    "6": "Processor",
-    "10": "System"
+    "Global": {
+      "Counter": "0",
+      "PerfDisk": "0",
+      "PerfOS": "0"
+    }
   },
   "HKEY_DYN_DATA": {
     "Config Manager": {
-      "Enum": "Detected",
-      "Status": "Available"
+      "Enum": "0",
+      "Status": "0"
     },
     "PerfStats": {
-      "StatData": "0",
-      "UpdateInterval": "1000"
+      "StatData": "0"
     }
   }
 }

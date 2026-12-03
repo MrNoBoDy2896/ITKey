@@ -1,19 +1,20 @@
-"""Автогенерация данных при первом запуске приложения.
-
-Идемпотентно: если файл уже есть — не трогаем.
-"""
+"""Подготовка данных при запуске приложения."""
+import json
 import os
 import sqlite3
 
-from core.registry import Registry
 from data.db.add_data_to_db import populate as populate_db
+
 
 def _ensure_db(path: str):
     if not os.path.exists(path):
         populate_db(path)
+
+
 DB_DIR = os.path.join("data", "db")
 BACKUP_DIR = os.path.join(DB_DIR, "backups")
 DB_PATH = os.path.join(DB_DIR, "itkey.db")
+REGISTRY_TEMPLATE_PATH = os.path.join("data", "registry.json")
 REGISTRY_PATH = os.path.join("data", "tests", "registry.json")
 
 
@@ -132,6 +133,8 @@ def _ensure_backups(backup_dir: str):
 
 
 def _ensure_registry():
-    if not os.path.exists(REGISTRY_PATH):
-        os.makedirs(os.path.dirname(REGISTRY_PATH), exist_ok=True)
-        Registry().save()
+    os.makedirs(os.path.dirname(REGISTRY_PATH), exist_ok=True)
+    with open(REGISTRY_TEMPLATE_PATH, "r", encoding="utf-8") as source:
+        registry_data = json.load(source)
+    with open(REGISTRY_PATH, "w", encoding="utf-8") as destination:
+        json.dump(registry_data, destination, ensure_ascii=False, indent=2)

@@ -5,7 +5,7 @@
       "CLSID": "{A1B2C3D4-1111-2222-3333-444455556666}",
       "Shell": {
         "Open": {
-          "Command": "C:\\Users\\ITKey\\ITKey.exe \"%1\""
+          "Command": "C:\\Users\\stud\\ITKey\\ITKey.exe \"%1\""
         }
       }
     },
@@ -73,14 +73,14 @@
         }
       }
     },
-    "S-1-5-18": {
+    "SYSTEM": {
       "Software": {
         "ITKey": {
           "Role": "SYSTEM"
         }
       }
     },
-    "S-1-5-21-1004336348-1177238915-682003330-1001": {
+    "admin": {
       "Software": {
         "ITKey": {
           "Role": "User",

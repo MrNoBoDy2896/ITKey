@@ -20,6 +20,7 @@ class Progress:
             "level1_password_found": False,
             "backup_paths_known": False,   # после расшифровки БД на ур.4
             "backup_deleted": False,
+            "backup_checksum_updated": False,
         }
         self.load()
 

@@ -102,10 +102,9 @@ class TheoryPanel(QWidget):
         test_btn.clicked.connect(self.test_requested.emit)
         actions.addWidget(test_btn)
 
-        if (
+        if level != 3 and (
             self.progress.test_passed(level)
             or self.progress.level_done(level)
-            or level == 4
         ):
             practice_btn = QPushButton("Перейти к практике")
             practice_btn.setObjectName("primary")

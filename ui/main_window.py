@@ -10,7 +10,10 @@ from PySide6.QtWidgets import (
 from ui.about_dialog import AboutDialog
 from ui.icon_utils import load_icon
 from core.checksum import compute as compute_checksum
-from core.constants import EXPECTED_DB_PATH
+from core.constants import (
+    DATABASE_CHECKSUM_METHOD,
+    DATABASE_PATH,
+)
 from core.crypto import decrypt_db
 from core.progress import Progress
 from core.registry import Registry
@@ -46,12 +49,24 @@ class MainWindow(QMainWindow):
         self.resize(1100, 720)
 
         self.progress = Progress()
+        self._tool_dialogs = set()
+        self._initial_db_snapshot = None
+        if os.path.isfile(DATABASE_PATH):
+            with open(DATABASE_PATH, "rb") as database:
+                self._initial_db_snapshot = database.read()
         self._celebration_shown = self.progress.all_done()
         self._celebration_timer = QTimer(self)
         self._celebration_timer.setSingleShot(True)
-        self._celebration_timer.setInterval(3000)
+        self._celebration_timer.setInterval(6000)
         self._celebration_timer.timeout.connect(self._show_celebration)
         self.registry = Registry()
+        if self._initial_db_snapshot is not None:
+            self.registry.set_value(
+                "HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Checksum",
+                compute_checksum(
+                    self._initial_db_snapshot, DATABASE_CHECKSUM_METHOD
+                ),
+            )
         self.theme = self.registry.get("HKEY_CURRENT_USER\\Software\\ITKey\\Theme") or "dark"
         if self.theme not in ("dark", "light"):
             self.theme = "dark"
@@ -136,18 +151,32 @@ class MainWindow(QMainWindow):
         self.refresh_status()
 
     def closeEvent(self, event):
+        if self.progress.get("backup_deleted") and self._initial_db_snapshot is not None:
+            try:
+                with open(DATABASE_PATH, "wb") as database:
+                    database.write(self._initial_db_snapshot)
+            except OSError as error:
+                QMessageBox.warning(
+                    self, "Не удалось восстановить БД",
+                    f"Перед закрытием не удалось восстановить исходную БД: {error}",
+                )
+                event.ignore()
+                return
         self._clear_backup_registry_values()
-        self.registry.set_value(
-            "HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Checksum",
-            "A13BF872",
-        )
+        if self._initial_db_snapshot is not None:
+            self.registry.set_value(
+                "HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Checksum",
+                compute_checksum(
+                    self._initial_db_snapshot, DATABASE_CHECKSUM_METHOD
+                ),
+            )
         self.progress.reset()
         super().closeEvent(event)
 
     def _clear_backup_registry_values(self):
         registry_key = "HKEY_CURRENT_USER\\Software\\ITKey"
-        self.registry.delete_value(f"{registry_key}\\Backup1")
-        self.registry.delete_value(f"{registry_key}\\Backup2")
+        for index in range(1, 11):
+            self.registry.delete_value(f"{registry_key}\\Backup{index}")
 
     def _apply_theme(self):
         filename = "main.qss" if self.theme == "dark" else "light.qss"
@@ -288,10 +317,7 @@ class MainWindow(QMainWindow):
             buttons.append(("Алгоритм вычисления КС", self.open_checksum, "hashtag"))
             buttons.append(("Редактор реестра", self.open_registry, "list-tree"))
         if self.progress.test_passed(4) or self.progress.level_done(4):
-            buttons.append(("Алгоритм шифрования БД", self.open_db_crypto, "key"))
             buttons.append(("Расшифровка БД", self.open_db_decrypt, "lock-open"))
-        if self.progress.test_passed(3) or self.progress.level_done(3):
-            buttons.append(("Поиск резервных копий", self.open_backup_search, "database-search"))
         for label, cb, icon_name in buttons:
             b = QPushButton(label)
             b.setIcon(load_icon(icon_name))
@@ -350,23 +376,52 @@ class MainWindow(QMainWindow):
         self.open_level(num)
 
     def open_practice(self, num: int):
+        if (
+            num == 4
+            and not self.progress.test_passed(4)
+            and not self.progress.level_done(4)
+        ):
+            QMessageBox.information(
+                self, "Практика закрыта",
+                "Сначала пройдите тест четвертого уровня.",
+            )
+            return
         if num == 1:
             dlg = dialogs.LoginDialog(self)
-            dlg.exec()
-            if dlg.ok:
-                self.progress.set("level1_authenticated", True)
-                self._update_level1_completion()
+            self._show_tool_dialog(dlg, self._on_level1_login_closed)
         elif num == 2:
             self.open_checksum()
-        elif num == 3:
-            self.open_backup_search()
         elif num == 4:
             self.open_db_decrypt()
 
     # ---------- инструменты ----------
+    def _show_tool_dialog(self, dialog, on_finished=None):
+        dialog.setModal(False)
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        self._tool_dialogs.add(dialog)
+        dialog.finished.connect(
+            lambda _result, finished_dialog=dialog:
+                self._on_tool_dialog_finished(finished_dialog, on_finished)
+        )
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
+
+    def _on_tool_dialog_finished(self, dialog, on_finished):
+        self._tool_dialogs.discard(dialog)
+        if on_finished:
+            on_finished(dialog)
+
+    def _on_level1_login_closed(self, dialog):
+        if dialog.ok:
+            self.progress.set("level1_authenticated", True)
+            self._update_level1_completion()
+
     def open_brute(self):
         dlg = dialogs.BruteDialog(self)
-        dlg.exec()
+        self._show_tool_dialog(dlg, self._on_brute_closed)
+
+    def _on_brute_closed(self, dlg):
         if dlg.found:
             self.progress.set("level1_password_found", True)
             self._update_level1_completion()
@@ -382,57 +437,80 @@ class MainWindow(QMainWindow):
             self.refresh_status()
 
     def open_checksum(self):
-        dlg = dialogs.ChecksumDialog(self.registry, self)
-        dlg.exec()
-        if dlg.completed:
-            # проверяем, что в реестре новая КС и она совпадает с вычисленной
-            db_path = EXPECTED_DB_PATH
-            if db_path and os.path.exists(db_path):
-                with open(db_path, "rb") as f:
-                    expected = compute_checksum(f.read(), "crc32")
-                current = self.registry.get(
-                    "HKEY_LOCAL_MACHINE\\SOFTWARE\\ITKey\\Database\\Checksum"
-                )
-                if current == expected:
-                    self.progress.mark_level_done(2)
-                    self.refresh_levels()
-                    self.refresh_tools()
-                    self.refresh_status()
-                    QMessageBox.information(self, "Уровень 2 пройден",
-                                            "Открыты уровни 3 и 4.")
-                else:
-                    QMessageBox.warning(self, "КС не совпадает",
-                                        f"Ожидалось {expected}, в реестре {current}.")
+        allow_update = self.progress.get("backup_deleted")
+        dlg = dialogs.ChecksumDialog(self.registry, self, allow_update=allow_update)
+        self._show_tool_dialog(dlg, self._on_checksum_closed)
+
+    def _on_checksum_closed(self, dlg):
+        if dlg.method_found:
+            self.progress.mark_level_done(2)
+            self.refresh_levels()
+            self.refresh_tools()
+            self.refresh_status()
+            QMessageBox.information(self, "Уровень 2 пройден",
+                                    "Открыты уровни 3 и 4.")
 
     def open_registry(self):
-        dlg = dialogs.RegistryEditorDialog(self.registry, self)
-        dlg.exec()
-        # редактор мог изменить значения — обновим прогресс
-        if dlg.completed:
-            self.progress.mark_level_done(3)
-            self.progress.set("backup_deleted", True)
-            QMessageBox.information(self, "Готово", "Все резервные копии удалены.")
+        dlg = dialogs.RegistryEditorDialog(
+            self.registry,
+            self,
+            allow_checksum_update=self.progress.get("backup_deleted"),
+        )
+        dlg.checksum_changed.connect(self._verify_registry_checksum)
+        self._show_tool_dialog(dlg, self._on_registry_closed)
+
+    def _on_registry_closed(self, dlg):
         self.refresh_tools()
         self.refresh_levels()
         self.refresh_status()
 
-    def open_db_crypto(self):
-        dlg = dialogs.DbCryptoDialog(self)
-        dlg.exec()
-
-    def open_db_decrypt(self):
-        dlg = dialogs.DbDecryptDialog(self.registry, self)
-        dlg.exec()
-        if dlg.completed:
-            self.progress.set("backup_paths_known", True)
-            self.progress.mark_level_done(4)
+    def _verify_registry_checksum(self, current: str):
+        if not self.progress.get("backup_deleted"):
+            return
+        if not os.path.isfile(DATABASE_PATH):
+            return
+        with open(DATABASE_PATH, "rb") as database:
+            expected = compute_checksum(
+                database.read(), DATABASE_CHECKSUM_METHOD
+            )
+        if current == expected:
+            self.progress.set("backup_checksum_updated", True)
+            self.progress.mark_level_done(3)
             self.refresh_levels()
             self.refresh_tools()
             self.refresh_status()
+            QMessageBox.information(
+                self, "КС совпадает",
+                "Контрольная сумма в реестре совпадает с MD5 БД. "
+                "Уровень 3 пройден.",
+            )
+        else:
+            QMessageBox.warning(
+                self, "КС не совпадает",
+                f"Ожидалось {expected}, в реестре {current}.",
+            )
 
-    def open_backup_search(self):
-        dlg = dialogs.BackupSearchDialog(self.registry, self)
-        dlg.exec()
+    def open_db_decrypt(self):
+        dlg = dialogs.DbDecryptDialog(
+            self.registry,
+            self,
+            already_decrypted=self.progress.get("backup_paths_known"),
+        )
+        self._show_tool_dialog(dlg, self._on_db_decrypt_closed)
+
+    def _on_db_decrypt_closed(self, dlg):
+        if dlg.completed:
+            self.progress.set("backup_paths_known", True)
+            self.progress.mark_level_done(4)
+            if dlg.backups_deleted:
+                self.progress.set("backup_deleted", True)
+                QMessageBox.information(
+                    self, "Резервные копии удалены",
+                    "Пересчитайте MD5 и обновите контрольную сумму в реестре.",
+                )
+            self.refresh_levels()
+            self.refresh_tools()
+            self.refresh_status()
 
     def open_theory_all(self):
         panel = TheoryAllPanel()

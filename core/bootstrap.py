@@ -4,6 +4,8 @@ import os
 import sqlite3
 
 from data.db.add_data_to_db import populate as populate_db
+from core.crypto import encrypt_db
+from core.settings import configure_backups, load_settings
 
 
 def _ensure_db(path: str):
@@ -26,8 +28,19 @@ def ensure_data():
     os.makedirs(os.path.join("data", "tests"), exist_ok=True)
 
     _ensure_db(DB_PATH)
-    _ensure_backups(BACKUP_DIR)
+    configure_backups(load_settings(), DB_PATH)
     _ensure_registry()
+    _ensure_encrypted_db(DB_PATH)
+
+
+def prepare_student_session():
+    """Recreate the clean training database and its configured artifacts."""
+    for path in (DB_PATH, DB_PATH + ".enc"):
+        if os.path.isfile(path):
+            os.remove(path)
+    populate_db(DB_PATH)
+    configure_backups(load_settings(), DB_PATH)
+    _ensure_encrypted_db(DB_PATH)
 
 
 def _ensure_db(path: str):
@@ -119,22 +132,29 @@ def _ensure_db(path: str):
     conn.close()
 
 
-def _ensure_backups(backup_dir: str):
-    """Создаёт две резервные копии (минимальный sqlite-файл)."""
-    for name, marker in (("backup_1.db", "full"), ("backup_2.db", "diff")):
-        p = os.path.join(backup_dir, name)
-        if os.path.exists(p):
-            continue
-        conn = sqlite3.connect(p)
-        conn.execute("CREATE TABLE meta (k TEXT, v TEXT)")
-        conn.execute("INSERT INTO meta VALUES ('type', ?)", (marker,))
-        conn.commit()
-        conn.close()
-
-
 def _ensure_registry():
     os.makedirs(os.path.dirname(REGISTRY_PATH), exist_ok=True)
     with open(REGISTRY_TEMPLATE_PATH, "r", encoding="utf-8") as source:
         registry_data = json.load(source)
     with open(REGISTRY_PATH, "w", encoding="utf-8") as destination:
         json.dump(registry_data, destination, ensure_ascii=False, indent=2)
+
+
+def _ensure_encrypted_db(db_path: str):
+    settings = load_settings()
+    with open(REGISTRY_TEMPLATE_PATH, "r", encoding="utf-8") as registry_file:
+        registry_data = json.load(registry_file)
+    hardware_value = (
+        registry_data["HKEY_LOCAL_MACHINE"]["HARDWARE"]["DEVICEMAP"].get(
+            settings["hardware_identifier"]
+        )
+    )
+    if not hardware_value:
+        raise ValueError(
+            "В шаблоне реестра отсутствует выбранный аппаратный идентификатор."
+        )
+    result = encrypt_db(
+        str(hardware_value), db_path, settings["encryption_method"]
+    )
+    if result != "БД зашифрована":
+        raise RuntimeError(f"Не удалось подготовить зашифрованную БД: {result}")

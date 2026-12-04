@@ -5,7 +5,7 @@
       "CLSID": "{A1B2C3D4-1111-2222-3333-444455556666}",
       "Shell": {
         "Open": {
-          "Command": "C:\\Users\\ITKey\\ITKey.exe \"%1\""
+          "Command": "C:\\Users\\stud\\ITKey\\ITKey.exe \"%1\""
         }
       }
     },
@@ -17,8 +17,7 @@
     "Software": {
       "ITKey": {
         "LastLevel": "4",
-        "User": "admin",
-        "Theme": "light"
+        "User": "admin"
       }
     },
     "Environment": {
@@ -31,7 +30,7 @@
       "ITKey": {
         "Database": {
           "Path": "data/db/itkey.db",
-          "Checksum": "A13BF872"
+          "Checksum": "550D7B67406EB64CA3D110BB9198B16E"
         },
         "Version": "1.0.0",
         "InstallPath": "data/db/itkey.db"
@@ -45,6 +44,11 @@
     "HARDWARE": {
       "DEVICEMAP": {
         "HarddiskSerial": "WD-WCC4N1234567",
+        "MotherboardSerial": "MB-7F3A-2021-8842",
+        "CpuSerial": "CPU-INTEL-I7-11700K-5B91",
+        "RamModuleSerial": "RAM-CORSAIR-32GB-A81C",
+        "VideoCardSerial": "GPU-NVIDIA-RTX3060-2048",
+        "NetworkAdapterMac": "00-1A-2B-3C-4D-5E",
         "CpuType": "x86_64",
         "BiosDate": "2023-04-12"
       },

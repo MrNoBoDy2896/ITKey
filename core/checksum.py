@@ -19,10 +19,16 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def md5(data: bytes) -> str:
+    return hashlib.md5(data).hexdigest().upper()
+
+
 def compute(data: bytes, method: str = "crc32") -> str:
     method = method.lower()
     if method == "crc32":
         return f"{crc32(data):08X}"
+    if method == "md5":
+        return md5(data)
     if method == "sha256":
         return sha256(data)
     if method == "parity":

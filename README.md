@@ -15,3 +15,13 @@ python -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python main.py
+```
+
+## Учетные записи
+
+- Учебный режим: `stud` / `stud`
+- Настройки администратора: `admin` / `ITKey_admin`
+
+Администратор задаёт число и пути резервных копий, алгоритм шифрования
+(Fernet или AES-256-GCM) и аппаратный идентификатор, используемый как ключ.
+Учебный режим запускается с настройками, сохранёнными администратором.

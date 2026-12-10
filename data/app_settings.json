@@ -1,0 +1,8 @@
+{
+  "backup_paths": [
+    "data/db/backups/backup_1.db",
+    "data/db/backups/backup_2.db"
+  ],
+  "encryption_method": "aes-256-gcm",
+  "hardware_identifier": "HarddiskSerial"
+}

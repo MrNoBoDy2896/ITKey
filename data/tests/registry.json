@@ -30,7 +30,7 @@
       "ITKey": {
         "Database": {
           "Path": "data/db/itkey.db",
-          "Checksum": "550D7B67406EB64CA3D110BB9198B16E"
+          "Checksum": "C9AA4DA2C48A6134D91AA5083127C3AA"
         },
         "Version": "1.0.0",
         "InstallPath": "data/db/itkey.db"

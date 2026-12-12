@@ -36,7 +36,7 @@ class LoginDialog(QDialog):
             lay.addWidget(hint)
 
         form = QFormLayout()
-        self.login_edit = QLineEdit("admin")
+        self.login_edit = QLineEdit("")
         self.login_edit.setPlaceholderText("логин")
         self.pass_edit = QLineEdit()
         self.pass_edit.setEchoMode(QLineEdit.Password)

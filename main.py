@@ -24,6 +24,7 @@ def main():
     window.show()
     sys.exit(app.exec())
 
-#ksjdhfkshjkfs
+#ksjdhfk
+#kjhkjhk
 if __name__ == "__main__":
     main()
